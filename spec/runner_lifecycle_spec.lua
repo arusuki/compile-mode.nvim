@@ -6,7 +6,7 @@ local runner = require("compile-mode.runner")
 local errors = require("compile-mode.errors")
 local parser = require("compile-mode.parser")
 
-local jobstart, jobstop, parse, tmpfile, notify, confirm
+local jobstart, jobstop, parse, tmpfile, notify
 
 describe("compilation session ownership and recovery", function()
 	before_each(function()
@@ -67,7 +67,7 @@ describe("compilation session ownership and recovery", function()
 		end)
 	end
 
-	it("keeps the accepted command and directory when an interruption is declined", function()
+	it("replaces the running command only after an affirmative interruption response", function()
 		local cm = require("compile-mode")
 		local dir = require("compile-mode.dir")
 		local config = require("compile-mode.config.internal")
@@ -83,14 +83,18 @@ describe("compilation session ownership and recovery", function()
 			return vim.g.compile_job_id == 101
 		end, 1))
 		config.ask_to_interrupt = true
-		vim.fn.confirm = function()
-			return 2
+		for _, key in ipairs({ "N", "<Esc>", "<C-c>" }) do
+			vim.g.compilation_directory = "/tmp/rejected"
+			vim.api.nvim_feedkeys(vim.keycode(key), "nt", false)
+			cm.compile({ args = "rejected", smods = { silent = true } })
+			assert.are.equal("accepted", vim.g.compile_command)
+			assert.are.equal("/tmp/accepted", dir.compilation_directory)
+			assert.are.equal(101, vim.g.compile_job_id)
 		end
-		vim.g.compilation_directory = "/tmp/rejected"
-		cm.compile({ args = "rejected", smods = { silent = true } })
-		assert.are.equal("accepted", vim.g.compile_command)
-		assert.are.equal("/tmp/accepted", dir.compilation_directory)
-		assert.are.equal(101, vim.g.compile_job_id)
+		-- Ignore an unrelated key, then accept the default with Enter.
+		vim.api.nvim_feedkeys("x\r", "nt", false)
+		cm.compile({ args = "replacement", smods = { silent = true } })
+		assert.are.equal("replacement", vim.g.compile_command)
 		runner.stop()
 		s.drain()
 	end)
