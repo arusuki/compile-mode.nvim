@@ -29,6 +29,7 @@ Table of Contents                             *compile-mode-table-of-contents*
   - max_parse_line_length                |compile-mode.max_parse_line_length|
   - hidden_output                                 |compile-mode.hidden_output|
   - environment                                     |compile-mode.environment|
+  - manpager_commands                         |compile-mode.manpager_commands|
   - clear_environment                         |compile-mode.clear_environment|
   - input_word_completion                 |compile-mode.input_word_completion|
   - hidden_buffer                                 |compile-mode.hidden_buffer|
@@ -372,9 +373,12 @@ Here is the full default configuration:
         -- List of regexes to hide from the output.
         -- :h compile-mode.hidden_output
         hidden_output = {},
-        -- A table of environment variables to pass to commands.
+        -- Environment defaults for compilation jobs. Override individual keys as needed.
         -- :h compile-mode.environment
-        environment = nil,
+        environment = { PAGER = "", MANPAGER = "cat" },
+        -- Additional manual viewers whose stdout should pass through col -bx.
+        -- :h compile-mode.manpager_commands
+        manpager_commands = {},
         -- Clear all environment variables for each command.
         -- :h compile-mode.clear_environment
         clear_environment = false,
@@ -586,7 +590,8 @@ hidden_output                                     *compile-mode.hidden_output*
 
 environment                                         *compile-mode.environment*
     A table of string values and string keys, defining additional environment
-    variables which each compilation command should inherit.
+    variables which each compilation command should inherit. Defaults include
+    PAGER="" and MANPAGER="cat". Set individual keys to override them.
 
     Uses the `env` option of |jobstart()|. |jobstart-env| |jobstart-options|
 
@@ -601,9 +606,26 @@ environment                                         *compile-mode.environment*
         }
 <
 
+manpager_commands                             *compile-mode.manpager_commands*
+    Additional command prefixes whose standard output passes through col -bx
+    to remove manual-page overstrikes and expand tabs. The built-in list is
+    "man", "gman", "perldoc", "cargo help", "git help", "git --help", and
+    "git * --help". A standalone * matches one argument.
+
+    The first program in the command line is matched by its executable name,
+    after any leading shell variable assignments. The filter runs before any
+    following pipeline stages. Filtering requires sh and col on the Neovim
+    PATH. If either is unavailable, the command runs with its usual output.
+
+    >lua
+        vim.g.compile_mode = {
+          manpager_commands = { "my-man", "mytool help" },
+        }
+<
+
 clear_environment                             *compile-mode.clear_environment*
-    When `true`, `environment` defines each compilation command's environment
-    exactly, instead of merging with the current environment.
+    When `true`, each compilation job uses the plugin's pager defaults and
+    the variables in `environment` without inheriting the parent environment.
 
     Uses the `clear_env` option of |jobstart()|. |jobstart-options|
 

@@ -202,9 +202,12 @@ vim.g.compile_mode = {
     -- List of regexes to hide from the output.
     -- :h compile-mode.hidden_output
     hidden_output = {},
-    -- A table of environment variables to pass to commands.
+    -- Environment defaults for compilation jobs. Override individual keys as needed.
     -- :h compile-mode.environment
-    environment = nil,
+    environment = { PAGER = "", MANPAGER = "cat" },
+    -- Additional manual viewers whose stdout should pass through col -bx.
+    -- :h compile-mode.manpager_commands
+    manpager_commands = {},
     -- Clear all environment variables for each command.
     -- :h compile-mode.clear_environment
     clear_environment = false,

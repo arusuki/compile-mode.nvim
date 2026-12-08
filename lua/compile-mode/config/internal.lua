@@ -43,7 +43,9 @@ local default_config = {
 	---@type string[]
 	hidden_output = {},
 	---@type table<string, string>|nil
-	environment = nil,
+	environment = { PAGER = "", MANPAGER = "cat" },
+	---@type string[]
+	manpager_commands = {},
 	---@type boolean
 	clear_environment = false,
 	---@type boolean
@@ -79,6 +81,21 @@ local health_info = {
 }
 
 local config = vim.tbl_extend("force", health_info, default_config, user_config or {})
+
+if type(config.environment) == "table" then
+	config.environment = vim.tbl_extend("force", default_config.environment, config.environment)
+end
+if type(config.manpager_commands) == "table" then
+	config.manpager_commands = vim.list_extend({
+		"man",
+		"gman",
+		"perldoc",
+		"cargo help",
+		"git help",
+		"git --help",
+		"git * --help",
+	}, config.manpager_commands)
+end
 
 -- Deprecation: top-level baleia_setup overrides ansi_color entirely
 if config.baleia_setup ~= nil and config.baleia_setup ~= false then

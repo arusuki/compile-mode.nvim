@@ -294,7 +294,7 @@ M.run_job = a.wrap(function(cmd, bufnr, param, callback)
 		end)
 	end
 
-	local launch_cmd = cmd
+	local launch_cmd = require("compile-mode.manpager").wrap(cmd, config.manpager_commands)
 	if config.use_pseudo_terminal and not config.pty_echo and vim.fn.has("win32") == 0 then
 		local stty = vim.fn.exepath("stty")
 		if stty == "" then
@@ -305,7 +305,7 @@ M.run_job = a.wrap(function(cmd, bufnr, param, callback)
 		-- Emacs disables PTY echo before executing the command. Do the same
 		-- in the child's shell, so programs can subsequently change their own
 		-- terminal settings. Never guess which output is an echoed input line.
-		launch_cmd = vim.fn.shellescape(stty) .. " -echo -echonl\n" .. cmd
+		launch_cmd = vim.fn.shellescape(stty) .. " -echo -echonl\n" .. launch_cmd
 	end
 	local ok, result = pcall(vim.fn.jobstart, launch_cmd, {
 		cwd = owner.directory,

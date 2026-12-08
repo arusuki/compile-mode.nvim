@@ -99,7 +99,11 @@
 ---
 ---A table of environment variables to pass to commands.
 ---For more info, run `:h compile-mode.environment`
----@field environment?              table<string| string>
+---@field environment?              table<string, string>
+---
+---Additional command prefixes whose stdout should pass through col -bx.
+---For more info, run `:h compile-mode.manpager_commands`
+---@field manpager_commands?       string[]
 ---
 ---Clear all environment variables for each command.
 ---For more info, run `:h compile-mode.clear_environment`
