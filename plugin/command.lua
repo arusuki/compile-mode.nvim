@@ -1,6 +1,12 @@
 local command = vim.api.nvim_create_user_command
 local compile_mode = require("compile-mode")
 
+vim.api.nvim_create_autocmd("CmdlineEnter", {
+	group = vim.api.nvim_create_augroup("compile-mode.command-history", { clear = true }),
+	pattern = "@",
+	callback = require("compile-mode.command_history"),
+})
+
 command("Compile", compile_mode.compile, {
 	nargs = "?",
 	bang = true,
