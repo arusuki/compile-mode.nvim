@@ -1,4 +1,5 @@
 local a = require("plenary.async")
+local confirm_key = require("compile-mode.prompt")
 
 local M = {}
 
@@ -415,18 +416,23 @@ function M.ask_to_save(smods)
 
 	for _, bufnr in ipairs(buffers_with_changes) do
 		local bufname = vim.api.nvim_buf_get_name(bufnr)
-		local result = vim.fn.confirm("Save changes to " .. bufname .. "?", "&Yes\n&No\nSkip &All\n&Quit")
+		if bufname == "" then
+			bufname = "[No Name]"
+		end
+		local result = confirm_key("Save changes to " .. bufname .. "?", "[Y]es, (N)o, Skip (A)ll, (Q)uit", "ynaq", "y")
 
-		if result == 1 then
+		if result == "y" then
 			vim.cmd(tostring(bufnr) .. "bufdo w")
 		end
 
-		if result == 3 then
+		if result == "a" then
 			break
 		end
 
-		if result == 4 and not smods.silent then
-			vim.notify("Quit")
+		if result == nil or result == "q" then
+			if result == "q" and not smods.silent then
+				vim.notify("Quit")
+			end
 			return true
 		end
 	end

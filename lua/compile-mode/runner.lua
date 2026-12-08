@@ -9,6 +9,7 @@ local output = require("compile-mode.output")
 local parser = require("compile-mode.parser")
 local state = require("compile-mode.state")
 local input = require("compile-mode.input")
+local confirm_key = require("compile-mode.prompt")
 
 local M = {}
 
@@ -395,26 +396,6 @@ local function default_dir()
 	return cwd:gsub("^" .. vim.env.HOME, "~")
 end
 
-local function confirm_interrupt()
-	-- confirm() repeatedly emits cmdline_show when an external command-line UI
-	-- redraws the dialog. Read one key without opening another command line.
-	vim.cmd.redraw()
-	vim.cmd([[unsilent echo "Interrupt running process? [Y/n]"]])
-	local accepted = false
-	while true do
-		local ok, key = pcall(vim.fn.getcharstr)
-		if not ok or key == "\27" or key == "\3" or key:lower() == "n" then
-			break
-		end
-		if key == "\r" or key:lower() == "y" then
-			accepted = true
-			break
-		end
-	end
-	vim.cmd.redraw()
-	return accepted
-end
-
 ---Run `command` and place the results in the "Compilation" buffer.
 ---
 ---@type fun(command: string, param: CommandParam, directory?: string)
@@ -430,7 +411,7 @@ M.run = a.void(
 
 			local old_buf = vim.g.compilation_buffer
 			if old_buf and input.has_draft(old_buf) then
-				if vim.fn.confirm("Discard unsent compilation input?", "&Yes\n&No", 2) ~= 1 then
+				if confirm_key("Discard unsent compilation input?", "[y/N]", "yn", "n") ~= "y" then
 					return
 				end
 			end
@@ -442,7 +423,8 @@ M.run = a.void(
 			if current_session or vim.g.compile_job_id then
 				if config.ask_to_interrupt then
 					local previous = current_session
-					if not confirm_interrupt() or (current_session and current_session ~= previous) then
+					local choice = confirm_key("Interrupt running process?", "[Y/n]", "yn", "y")
+					if choice ~= "y" or (current_session and current_session ~= previous) then
 						return
 					end
 				end

@@ -6,19 +6,19 @@ local runner = require("compile-mode.runner")
 local errors = require("compile-mode.errors")
 local parser = require("compile-mode.parser")
 
-local jobstart, jobstop, parse, tmpfile, notify
+local jobstart, jobstop, parse, tmpfile, notify, getcharstr
 
 describe("compilation session ownership and recovery", function()
 	before_each(function()
 		helpers.setup_tests()
 		s.setup()
-		jobstart, jobstop, parse, tmpfile, notify =
-			vim.fn.jobstart, vim.fn.jobstop, parser.parse, io.tmpfile, vim.notify
+		jobstart, jobstop, parse, tmpfile, notify, getcharstr =
+			vim.fn.jobstart, vim.fn.jobstop, parser.parse, io.tmpfile, vim.notify, vim.fn.getcharstr
 	end)
 
 	after_each(function()
-		vim.fn.jobstart, vim.fn.jobstop, parser.parse, io.tmpfile, vim.notify =
-			jobstart, jobstop, parse, tmpfile, notify
+		vim.fn.jobstart, vim.fn.jobstop, parser.parse, io.tmpfile, vim.notify, vim.fn.getcharstr =
+			jobstart, jobstop, parse, tmpfile, notify, getcharstr
 	end)
 
 	it("supersedes a pending setup before starting its subprocess", function()
@@ -66,6 +66,74 @@ describe("compilation session ownership and recovery", function()
 			assert.is_truthy(vim.api.nvim_buf_get_lines(ev.bufnr, -3, -2, false)[1]:match("^Compilation failed:"))
 		end)
 	end
+
+	it("keeps the source buffer modified when saving is declined", function()
+		require("compile-mode.config.internal").ask_about_save = true
+		local buf = vim.api.nvim_get_current_buf()
+		vim.bo[buf].swapfile = false
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "unsaved" })
+		vim.api.nvim_feedkeys("N", "nt", false)
+		local ev = s.compile("echo skipped save")
+		assert.are.equal(0, ev.code)
+		assert.is_true(vim.bo[buf].modified)
+		assert.are.same({ "unsaved" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+	end)
+
+	it("keeps a wrapped save prompt visible through redraw and notification, then removes it on Quit", function()
+		require("compile-mode.config.internal").ask_about_save = true
+		local buf = vim.api.nvim_get_current_buf()
+		vim.bo[buf].swapfile = false
+		vim.api.nvim_buf_set_name(buf, vim.fn.tempname() .. "/" .. string.rep("nested/", 20) .. "source.lua")
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "unsaved" })
+		local prompt = "Save changes to " .. vim.api.nvim_buf_get_name(buf) .. "?"
+		local buttons = "[Y]es, (N)o, Skip (A)ll, (Q)uit"
+		local function screen_text()
+			local rows = {}
+			for row = 1, vim.o.lines do
+				local cells = {}
+				for col = 1, vim.o.columns do
+					cells[col] = vim.fn.screenstring(row, col)
+				end
+				rows[row] = table.concat(cells)
+			end
+			return table.concat(rows)
+		end
+
+		local before, after_notify
+		vim.fn.getcharstr = function()
+			vim.cmd.redrawstatus()
+			before = screen_text()
+			vim.cmd("unsilent echomsg 'Compilation finished'")
+			vim.cmd.redraw()
+			after_notify = screen_text()
+			return getcharstr()
+		end
+		vim.api.nvim_feedkeys("q", "nt", false)
+		vim.cmd("silent Compile echo cancelled")
+		assert.is_truthy(before:find(prompt, 1, true))
+		assert.is_truthy(before:find(buttons, 1, true))
+		assert.is_truthy(after_notify:find(prompt, 1, true))
+		assert.is_truthy(after_notify:find(buttons, 1, true))
+		assert.is_truthy(after_notify:find("Compilation finished", 1, true))
+		assert.is_nil(screen_text():find(buttons, 1, true))
+		assert.is_false(runner.is_busy())
+		assert.is_true(vim.bo[buf].modified)
+	end)
+
+	it("accepts Ctrl-J as the default save choice", function()
+		require("compile-mode.config.internal").ask_about_save = true
+		local buf = vim.api.nvim_get_current_buf()
+		local path = vim.fn.tempname()
+		vim.bo[buf].swapfile = false
+		vim.api.nvim_buf_set_name(buf, path)
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "save with Ctrl-J" })
+		vim.api.nvim_feedkeys(vim.keycode("<C-j>"), "nt", false)
+		local ev = s.compile("echo saved")
+		assert.are.equal(0, ev.code)
+		assert.is_false(vim.bo[buf].modified)
+		assert.are.same({ "save with Ctrl-J" }, vim.fn.readfile(path))
+		vim.fn.delete(path)
+	end)
 
 	it("replaces the running command only after an affirmative interruption response", function()
 		local cm = require("compile-mode")

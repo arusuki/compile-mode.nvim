@@ -130,13 +130,8 @@ describe("interactive process controls", function()
 		start()
 		edit("keep")
 		local job = vim.g.compile_job_id
-		local confirm = vim.fn.confirm
-		---@diagnostic disable-next-line: duplicate-set-field
-		vim.fn.confirm = function()
-			return 2
-		end
+		vim.api.nvim_feedkeys("\r", "nt", false)
 		cm.compile({ args = "echo replacement", smods = { silent = true } })
-		vim.fn.confirm = confirm
 		assert.are.equal(job, vim.g.compile_job_id)
 		assert.is_true(input.has_draft(vim.g.compilation_buffer))
 		vim.cmd.write()
